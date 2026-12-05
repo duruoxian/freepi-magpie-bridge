@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEFAULT_PORT } from "./providers.mjs";
@@ -50,6 +51,23 @@ async function isOurBridge(baseUrl, fetchImpl) {
   }
 }
 
+// 桥的访问密钥：每个 Magpie 数据目录一份，首次生成后一直复用。插件把它写进
+// provider 的 loader.apiKey，桥只认这个 key——本机其它程序拿不到就用不了额度。
+// 文件权限 0600，与 Magpie 自己的凭据文件同一级别。
+export function loadOrCreateKey(dataDir) {
+  const file = path.join(dataDir, "bridge.key");
+  try {
+    const existing = readFileSync(file, "utf8").trim();
+    if (existing) return existing;
+  } catch {
+    // 首次运行
+  }
+  const key = randomBytes(32).toString("base64url");
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(file, `${key}\n`, { mode: 0o600 });
+  return key;
+}
+
 async function doEnsure({
   directory,
   options = {},
@@ -63,7 +81,9 @@ async function doEnsure({
     throw new Error(`无效的端口: ${options.port}`);
   }
   const baseUrl = `http://127.0.0.1:${port}`;
-  if (await isOurBridge(baseUrl, fetchImpl)) return { baseUrl, port, reused: true };
+  const dataDir = path.join(directory || process.cwd(), "freepi");
+  const key = loadOrCreateKey(dataDir);
+  if (await isOurBridge(baseUrl, fetchImpl)) return { baseUrl, port, key, reused: true };
 
   if (!existsSync(bundledBridge)) {
     throw new Error("找不到 bridge.mjs：插件文件不完整，请重新安装插件");
@@ -73,12 +93,14 @@ async function doEnsure({
       process.env.FREEPI_NODE ||
       (process.platform === "win32" ? "node.exe" : "node"),
   );
-  const dataDir = path.join(directory || process.cwd(), "freepi");
   mkdirSync(dataDir, { recursive: true });
+  const keyFile = path.join(dataDir, "bridge.key");
   const env = {
     ...process.env,
     FREEPI_BRIDGE_PORT: String(port),
     FREEPI_BRIDGE_LOG: path.join(dataDir, "bridge.log"),
+    FREEPI_BRIDGE_KEY: key,
+    FREEPI_BRIDGE_KEY_FILE: keyFile,
   };
   log(`starting bridge on ${baseUrl}`);
 
@@ -125,7 +147,7 @@ async function doEnsure({
 
   const deadline = Date.now() + healthTimeoutMs;
   while (Date.now() < deadline) {
-    if (await isOurBridge(baseUrl, fetchImpl)) return { baseUrl, port, reused: false };
+    if (await isOurBridge(baseUrl, fetchImpl)) return { baseUrl, port, key, reused: false };
     await sleep(pollIntervalMs);
   }
 

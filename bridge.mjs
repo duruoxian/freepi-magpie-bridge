@@ -20,7 +20,10 @@
 //   FREEPI_BRIDGE_INCLUDE_PREMIUM  =1 时列出需要消耗积分的模型（默认只列免费的）
 //   FREEPI_BRIDGE_INCLUDE_DEFENSE  =1 时列出 defense 分组的模型
 //   FREEPI_BRIDGE_LOG              日志文件，默认脚本旁的 bridge.log
+//   FREEPI_BRIDGE_KEY              访问密钥；不设则从 KEY_FILE 读，没有就生成
+//   FREEPI_BRIDGE_KEY_FILE         密钥文件，默认与日志同目录的 bridge.key
 
+import crypto from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -29,7 +32,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const HOST = "127.0.0.1"; // 固定回环：这是一个带账号额度的出口，不对外监听
 const PORT = Number(process.env.FREEPI_BRIDGE_PORT || 18442);
 const BASE_URL = (process.env.FREEPI_BASE_URL || "https://api.freepi.ai").replace(/\/+$/, "");
@@ -48,6 +51,8 @@ const MAX_BODY_BYTES = 64 * 1024 * 1024;
 const LOG_PATH =
   process.env.FREEPI_BRIDGE_LOG ||
   path.join(path.dirname(fileURLToPath(import.meta.url)), "bridge.log");
+const KEY_FILE =
+  process.env.FREEPI_BRIDGE_KEY_FILE || path.join(path.dirname(LOG_PATH), "bridge.key");
 
 // 上下文窗口抄自 free-pi-cli 的 CONTEXT_WINDOWS（按 id 最后一段匹配）。
 const CONTEXT_WINDOWS = {
@@ -109,6 +114,74 @@ function sendJson(res, status, obj) {
     "Content-Length": Buffer.byteLength(body),
   });
   res.end(body);
+}
+
+// ── 本机守卫 ──────────────────────────────────────────
+// 这个端口拿着用户的 FreePi 令牌，任何能访问它的程序都能花掉额度。三条防线：
+//   1. Host 只认回环（挡 DNS rebinding：页面把 attacker.example 解析到 127.0.0.1）；
+//   2. 带 Origin 的请求一律拒绝（浏览器页面发起的跨源请求，包括 no-cors 的 text/plain）；
+//   3. 除 /health 外每条路由都要 Bearer key（挡住本机其它程序静默盗用）。
+// key 由插件生成后经环境变量传入；手动运行时自动生成并落在数据目录的 bridge.key。
+function loadOrCreateKey() {
+  const fromEnv = (process.env.FREEPI_BRIDGE_KEY || "").trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const existing = fs.readFileSync(KEY_FILE, "utf8").trim();
+    if (existing) return existing;
+  } catch {
+    // 还没有 key 文件
+  }
+  const key = crypto.randomBytes(32).toString("base64url");
+  try {
+    fs.mkdirSync(path.dirname(KEY_FILE), { recursive: true });
+    fs.writeFileSync(KEY_FILE, `${key}\n`, { mode: 0o600 });
+    log(`已生成本机访问密钥: ${KEY_FILE}`);
+  } catch (e) {
+    log(`无法写入密钥文件 ${KEY_FILE}（${e.message}）：本次运行的密钥只在内存里`);
+  }
+  return key;
+}
+const BRIDGE_KEY = loadOrCreateKey();
+
+const LOOPBACK_NAMES = new Set(["127.0.0.1", "localhost"]);
+
+function hostAllowed(req) {
+  const raw = String(req.headers.host || "").trim().toLowerCase();
+  if (!raw) return false;
+  const m = /^([^:]+|\[[^\]]+\])(?::(\d+))?$/.exec(raw);
+  if (!m) return false;
+  const port = m[2] ? Number(m[2]) : 80;
+  return LOOPBACK_NAMES.has(m[1]) && port === PORT;
+}
+
+function keyMatches(req) {
+  const auth = String(req.headers.authorization || "");
+  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const given = bearer || String(req.headers["x-api-key"] || "").trim();
+  if (!given) return false;
+  const a = Buffer.from(given, "utf8");
+  const b = Buffer.from(BRIDGE_KEY, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// 返回 { status, message }；放行时返回 null。
+function guardRequest(req, pathname) {
+  if (!hostAllowed(req)) {
+    return {
+      status: 403,
+      message: "拒绝非回环 Host：本桥只服务 127.0.0.1 / localhost",
+    };
+  }
+  if (req.headers.origin !== undefined) {
+    return { status: 403, message: "拒绝带 Origin 的请求：浏览器页面不能调用本桥" };
+  }
+  if (pathname !== "/" && pathname !== "/health" && !keyMatches(req)) {
+    return {
+      status: 401,
+      message: "缺少或错误的访问密钥：请求头需要 Authorization: Bearer <bridge.key>",
+    };
+  }
+  return null;
 }
 
 async function readToken() {
@@ -408,6 +481,11 @@ const server = http.createServer((req, res) => {
   } catch {
     return sendJson(res, 400, fail("非法请求路径", "invalid_request_error"));
   }
+  const denied = guardRequest(req, pathname);
+  if (denied) {
+    log(`拒绝 ${req.method} ${pathname}: ${denied.message}`);
+    return sendJson(res, denied.status, fail(denied.message, "invalid_request_error"));
+  }
   const route = `${req.method} ${pathname}`;
   const run = (fn, ...args) =>
     fn(...args).catch((e) => {
@@ -441,6 +519,7 @@ server.listen(PORT, HOST, async () => {
     // 日志文件还不存在
   }
   log(`freepi-bridge ${VERSION}  http://${HOST}:${PORT}/v1  →  ${UPSTREAM}/chat/completions`);
+  log(`访问密钥: ${KEY_FILE}（/health 之外的路由都要带 Bearer）`);
   log(`登录状态: ${(await loggedIn()) ? "已登录" : "未登录"}`);
   await ensureCatalog();
   const ids = visibleModels().map((m) => m.id);
