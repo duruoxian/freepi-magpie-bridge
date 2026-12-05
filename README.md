@@ -111,10 +111,6 @@ node bridge.mjs
 - 账号额度、条款、数据处理规则都以 FreePi 为准：<https://freepi.ai>。
 - 桥读的是你本机的 `~/.free-pi/agent/credentials.json`，等同密码，别提交、别外发。
 
-## 维护
-
-状态、卡点与发版流程见 [`docs/HANDOFF.md`](docs/HANDOFF.md)。
-
 ## License
 
 MIT

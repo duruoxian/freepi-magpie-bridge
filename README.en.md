@@ -110,10 +110,6 @@ Close the window and the bridge is gone — handy for debugging. Register the pr
 - Allowances, terms and data handling are FreePi's: <https://freepi.ai>.
 - The bridge reads `~/.free-pi/agent/credentials.json` on your machine. Treat it like a password: never commit it, never share it.
 
-## Maintenance
-
-Status, blockers and the release procedure live in [`docs/HANDOFF.md`](docs/HANDOFF.md).
-
 ## License
 
 MIT

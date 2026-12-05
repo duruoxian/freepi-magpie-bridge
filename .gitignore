@@ -3,3 +3,6 @@ bridge.log
 *.log
 *.pid
 .DS_Store
+
+# 本地交接文档，不进仓库
+HANDOFF.md
