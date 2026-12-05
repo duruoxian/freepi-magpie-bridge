@@ -19,7 +19,10 @@
     "magpie-plugin",
     "provider",
     "freepi",
-    "free-pi"
+    "free-pi",
+    "opencode",
+    "opencode-plugin",
+    "openai-compatible"
   ],
   "license": "MIT",
   "engines": {
