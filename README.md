@@ -1,5 +1,7 @@
 # magpie-freepi-bridge
 
+> 作者：[duruoxian](https://github.com/duruoxian) · 有问题请开 [Issue](https://github.com/duruoxian/freepi-magpie-bridge/issues)
+
 **简体中文** · [English](README.en.md)
 
 把 [FreePi](https://freepi.ai) 的免费额度接进 [Magpie](https://usemagpie.ai)，让 Claude Code、Codex、opencode 等任何 agent 都能选到 FreePi 的模型。

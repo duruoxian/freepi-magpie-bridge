@@ -1,5 +1,7 @@
 # magpie-freepi-bridge
 
+> Author: [duruoxian](https://github.com/duruoxian) · questions welcome in [Issues](https://github.com/duruoxian/freepi-magpie-bridge/issues)
+
 [简体中文](README.md) · **English**
 
 A [Magpie](https://usemagpie.ai) plugin that brings [FreePi](https://freepi.ai)'s free model allowance into every agent on your machine — Claude Code, Codex, opencode, and the rest.
