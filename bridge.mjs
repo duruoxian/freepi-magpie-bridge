@@ -29,7 +29,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const HOST = "127.0.0.1"; // 固定回环：这是一个带账号额度的出口，不对外监听
 const PORT = Number(process.env.FREEPI_BRIDGE_PORT || 18442);
 const BASE_URL = (process.env.FREEPI_BASE_URL || "https://api.freepi.ai").replace(/\/+$/, "");

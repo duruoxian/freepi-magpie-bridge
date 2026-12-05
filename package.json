@@ -1,7 +1,7 @@
 {
   "name": "magpie-freepi-bridge",
-  "version": "0.2.0",
-  "description": "Magpie plugin: runs the local free-pi bridge (127.0.0.1:18442) with Magpie, so any agent can use FreePi models",
+  "version": "0.2.1",
+  "description": "FreePi (free-pi) bridge for Magpie and OpenCode: runs a local OpenAI-compatible endpoint on 127.0.0.1:18442 with Magpie, so Claude Code, Codex and opencode all get FreePi's free models",
   "type": "module",
   "main": "./index.mjs",
   "exports": {
