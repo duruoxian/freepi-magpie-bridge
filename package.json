@@ -9,6 +9,7 @@
   },
   "files": [
     "README.md",
+    "README.zh-CN.md",
     "index.mjs",
     "bridge.mjs",
     "src"
