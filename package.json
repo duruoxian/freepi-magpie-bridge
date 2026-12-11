@@ -1,6 +1,6 @@
 {
   "name": "magpie-freepi-bridge",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Magpie plugin: three steps to FreePi's free models — install Node.js, sign in once with free-pi-cli, then install this plugin; it declares the FreePi provider and signs in automatically",
   "type": "module",
   "main": "./index.mjs",
