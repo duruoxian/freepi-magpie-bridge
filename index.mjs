@@ -63,18 +63,6 @@ function modelEntry(m, baseUrl) {
   };
 }
 
-// 一个端口一个桥：模块级 promise，避免并发启动多个进程。
-const bridges = new Map();
-function sharedBridge(key, factory) {
-  let p = bridges.get(key);
-  if (!p) {
-    p = factory();
-    bridges.set(key, p);
-    p.catch(() => bridges.delete(key));
-  }
-  return p;
-}
-
 // 宿主一加载插件就把桥拉起来（只开 Magpie 即可用）；宿主退出时由 sidecar 的
 // 退出钩子回收。供应商由本插件声明，用户不需要再手工 magpie provider add。
 export const FreePi = async (input, options = {}) => {
@@ -101,7 +89,7 @@ export const FreePi = async (input, options = {}) => {
   const authHeaders = { Authorization: `Bearer ${key}` };
 
   const args = { directory, options: { port }, fetchImpl: options.fetchImpl, log };
-  const ready = sharedBridge(`${directory}|${port}`, () => ensureBridge(args));
+  const ready = ensureBridge(args);
   ready.catch(() => {});
   watchBridge(args);
 

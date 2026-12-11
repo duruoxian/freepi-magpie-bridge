@@ -190,7 +190,6 @@ export function watchBridge(args, intervalMs = 5000) {
     busy = true;
     try {
       if (!(await isOurBridge(baseUrl, fetchImpl))) {
-        starting.delete(port);
         await ensureBridge(args);
       }
     } catch (e) {

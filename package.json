@@ -4,6 +4,9 @@
   "description": "Magpie plugin: three steps to FreePi's free models — install Node.js, sign in once with free-pi-cli, then install this plugin; it declares the FreePi provider and signs in automatically",
   "type": "module",
   "main": "./index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
   "exports": {
     ".": "./index.mjs"
   },
